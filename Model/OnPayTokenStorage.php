@@ -39,15 +39,15 @@ class OnPayTokenStorage implements TokenStorageInterface
     /**
      * @return string|null
      */
-    public function getToken() {
-        return (string)$this->config->getOauth2Token();
+    public function getToken(): ?string {
+        return $this->config->getOauth2Token() ?: null;
     }
 
     /**
-     * @param  $token
+     * @param  string $token
      * @return void
      */
-    public function saveToken($token) {
+    public function saveToken(string $token): void {
         $this->config->setOauth2Token($token);
     }
 }

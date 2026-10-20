@@ -27,7 +27,6 @@ use OnPay\API\Exception\InvalidFormatException;
 use OnPay\Magento2\Helper\Config;
 use OnPay\OnPayAPI;
 use OnPay\API\PaymentWindow;
-use OnPay\API\PaymentService;
 use OnPay\API\Payment\SimplePayment;
 use OnPay\API\PaymentWindow\PaymentInfo;
 use OnPay\Magento2\Helper\Currency;
@@ -185,10 +184,9 @@ class RedirectUrl extends Template
     protected function getPayment()
     {
         if (null === $this->payment) {
-            $paymentService = new PaymentService($this->onPayApi);
             $paymentWindow = $this->createPaymentWindow();
             if (null !== $paymentWindow && $paymentWindow->isValid()) {
-                $this->payment = $paymentService->createNewPayment($paymentWindow);
+                $this->payment = $this->onPayApi->payment()->createNewPayment($paymentWindow);
             }
         }
         return $this->payment;
@@ -229,7 +227,7 @@ class RedirectUrl extends Template
         $paymentWindow = new PaymentWindow();
         $paymentWindow->setGatewayId($this->helper->getGatewayId());
         $paymentWindow->setSecret($this->helper->getWindowSecret());
-        $paymentWindow->setTestMode($this->helper->isTestMode());
+        $paymentWindow->setTestModeEnabled($this->helper->isTestMode());
         $paymentWindow->setPlatform('Magento 2', Config::PLUGIN_VERSION, $this->helper->getMagentoVersion());
 
         $paymentWindow->setAcceptUrl($this->helper->getAcceptUrl());
@@ -237,7 +235,7 @@ class RedirectUrl extends Template
         $paymentWindow->setCallbackUrl($this->helper->getCallbackUrl());
         $paymentWindow->setWebsite($this->helper->getWebsiteUrl());
         $paymentWindow->setType($this->helper->getType());
-        $paymentWindow->set3DSecure($this->helper->getSecure());
+        $paymentWindow->set3DSecure((bool) $this->helper->getSecure());
         $paymentWindow->setLanguage($this->helper->getPaymentWindowLanguage());
         $paymentWindow->setDesign($this->helper->getDesign());
         $paymentWindow->setExpiration(intval($this->helper->getExpiration()));
@@ -250,9 +248,9 @@ class RedirectUrl extends Template
 
         $minorAmount = $this->currencyHelper->majorToMinor($order->getGrandTotal(), $order->getOrderCurrencyCode(), '.');
 
-        $paymentWindow->setCurrency($order->getOrderCurrencyCode());
-        $paymentWindow->setAmount($minorAmount);
-        $paymentWindow->setReference($order->getIncrementId());
+        $paymentWindow->setCurrency((string) $order->getOrderCurrencyCode());
+        $paymentWindow->setAmount((string) $minorAmount);
+        $paymentWindow->setReference((string) $order->getIncrementId());
 
         $billingAddress = $order->getBillingAddress();
         $shippingAddress = $order->getShippingAddress();

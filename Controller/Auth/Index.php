@@ -94,6 +94,7 @@ class Index extends Action
     {
         $key = $this->getRequest()->getParam('key');
         $code = $this->getRequest()->getParam('code');
+        $state = $this->getRequest()->getParam('state');
         if (isset($key)) {
             $this->_coreSession->setAuthKey($key);
         }
@@ -104,14 +105,14 @@ class Index extends Action
             ->getStore()
             ->getBaseUrl(\Magento\Framework\UrlInterface::URL_TYPE_WEB);
 
-        if (!isset($code)) {
+        if (!is_string($code) || $code === '') {
             $redirect = $this
                 ->resultFactory
                 ->create(ResultFactory::TYPE_REDIRECT);
             $redirect->setUrl($this->manageOnPay->getAuthorizeUrl());
             return $redirect;
         } else {
-            $this->manageOnPay->finishAuthorization($code);
+            $this->manageOnPay->finishAuthorization($code, is_string($state) ? $state : null);
 
             $this
                 ->cacheTypeList
