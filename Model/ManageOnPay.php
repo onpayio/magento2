@@ -68,13 +68,16 @@ class ManageOnPay
      * @param OrderFactory             $orderFactory       order Factory
      * @param OrderManagementInterface $orderManagement    order Management
      * @param BuilderInterface         $transactionBuilder transaction Builder
+     * @param Session                  $checkoutSession    checkout Session
+     * @param OnPayAuthStateStorage    $authStateStorage   OAuth2 state and PKCE storage
      */
     public function __construct(
         Config              $helper,
         OrderFactory             $orderFactory,
         OrderManagementInterface $orderManagement,
         BuilderInterface         $transactionBuilder,
-        Session                  $checkoutSession
+        Session                  $checkoutSession,
+        OnPayAuthStateStorage    $authStateStorage
     ) {
         $this->helper = $helper;
         $this->orderFactory = $orderFactory;
@@ -88,7 +91,8 @@ class ManageOnPay
             'client_id' => $helper->getClientId(),
             'redirect_uri' => $helper->getAuthorizeUrl(),
             'platform' => 'Magento 2/' . Config::PLUGIN_VERSION . '/' . $this->helper->getMagentoVersion(),
-            ]
+            ],
+            $authStateStorage
         );
     }
 
@@ -113,12 +117,15 @@ class ManageOnPay
     /**
      * Handle OAuth2 result
      *
-     * @param  string $code
+     * @param  string      $code
+     * @param  string|null $state
      * @return void
+     * @throws \OnPay\API\Exception\TokenException
+     * @throws \OnPay\API\Exception\ConnectionException
      */
-    public function finishAuthorization($code)
+    public function finishAuthorization(string $code, ?string $state)
     {
-        $this->onPayApi->finishAuthorize($code);
+        $this->onPayApi->finishAuthorize($code, $state);
 
         $gatewayId = $this->onPayApi->gateway()->getInformation()->gatewayId;
         $this->helper->setGatewayId($gatewayId);

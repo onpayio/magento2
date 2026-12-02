@@ -10,6 +10,11 @@ The plugin is tested and confirmed working on
 
 -   Magento 2.4.8
 
+### Requirements
+
+-   PHP 8.2 or later
+-   Magento 2.4.6 or later
+
 ## Usage
 
 ### Installation via Composer (Recommended)

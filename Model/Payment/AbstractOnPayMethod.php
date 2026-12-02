@@ -124,8 +124,8 @@ abstract class AbstractOnPayMethod extends AbstractMethod
         Logger                     $logger,
         Config                     $helper,
         BuilderInterface           $transactionBuilder,
-        AbstractResource           $resource = null,
-        AbstractDb                 $resourceCollection = null,
+        ?AbstractResource          $resource = null,
+        ?AbstractDb                $resourceCollection = null,
         array                      $data = []
     ) {
         parent::__construct(
@@ -319,7 +319,7 @@ abstract class AbstractOnPayMethod extends AbstractMethod
     private function getOnpayUuid($payment) {
         $info = $payment->getAdditionalInformation();
         if (array_key_exists('OnpayUUID', $info)) {
-            return $info['OnpayUUID'];
+            return (string) $info['OnpayUUID'];
         }
         return null;
     }

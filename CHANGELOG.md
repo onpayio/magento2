@@ -5,6 +5,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 - Show order confirmation when payment completes in a different browser
+- Upgraded to PHP SDK 2.0
 
 ## [1.0.6] - 2026-08-04
 - Fix TypeError when throwing ValidatorException with string message
