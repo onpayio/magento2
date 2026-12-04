@@ -222,14 +222,24 @@ class ManageOnPay
             ->create();
         $order->loadByIncrementId($requestedIncrementId);
 
-        // Set Payment Additional Information
-        $this
-            ->updatePaymentAdditionalInformation(
-                $post,
-                $order->getPayment()
-            );
+        if (!$order->getId() || !$order->getPayment()) {
+            return false;
+        }
 
-        if (!$verifyHmac) {
+        if ($verifyHmac) {
+            // Set Payment Additional Information
+            $this
+                ->updatePaymentAdditionalInformation(
+                    $post,
+                    $order->getPayment()
+                );
+        } else {
+            // The shopper's return from the decline URL is unsigned: only cancel orders that are
+            // still unpaid, and store nothing from the request.
+            if (!$this->isUnpaidOrder($order)) {
+                return false;
+            }
+
             $this->checkoutSession->restoreQuote();
         }
 
@@ -261,6 +271,27 @@ class ManageOnPay
         $additionInformation = array_merge($additionInformation, $post);
         $payment->setAdditionalInformation($additionInformation);
         $payment->save();
+    }
+
+    /**
+     * Whether the order can be cancelled without touching an OnPay transaction:
+     * it is still cancellable and no authorization has been recorded for it.
+     *
+     * @param OrderInterface $order order object
+     *
+     * @return bool
+     */
+    private function isUnpaidOrder(OrderInterface $order)
+    {
+        if (!$order->canCancel()) {
+            return false;
+        }
+
+        $payment = $order->getPayment();
+        $additionInformation = (array) $payment->getAdditionalInformation();
+
+        return empty($additionInformation['OnpayUUID'])
+            && empty($payment->getLastTransId());
     }
 
     /**
