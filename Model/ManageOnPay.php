@@ -146,6 +146,11 @@ class ManageOnPay
     {
         $response = false;
 
+        // Without a secret the HMAC key is "", which anyone can sign with.
+        if (!$this->helper->hasWindowSecret()) {
+            return $response;
+        }
+
         $paymentWindow = new PaymentWindow();
         $paymentWindow->setGatewayId($this->helper->getGatewayId());
         $paymentWindow->setSecret($this->helper->getWindowSecret());
@@ -192,6 +197,11 @@ class ManageOnPay
             : '';
 
         if ($verifyHmac) {
+            // Without a secret the HMAC key is "", which anyone can sign with.
+            if (!$this->helper->hasWindowSecret()) {
+                return false;
+            }
+
             // Verify the HMAC signature of the callback payload.
             $paymentWindow = new PaymentWindow();
             $paymentWindow->setGatewayId($this->helper->getGatewayId());

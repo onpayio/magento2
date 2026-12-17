@@ -6,12 +6,15 @@ namespace OnPay\Magento2\Test\Unit\Model;
 use Magento\Sales\Api\OrderManagementInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Payment;
+use OnPay\Magento2\Helper\Config;
 use OnPay\Magento2\Model\ManageOnPay;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Verifies that the unsigned decline page stores nothing from the request
- * and only cancels unpaid orders.
+ * and only cancels unpaid orders, and that callbacks are rejected while the
+ * store is not connected to OnPay.
  */
 class ManageOnPayTest extends TestCase
 {
@@ -19,6 +22,15 @@ class ManageOnPayTest extends TestCase
     private const ORDER_ID = 42;
     private const STORED_UUID = '1c3e4567-e89b-12d3-a456-426614174000';
     private const INJECTED_UUID = '9f3e4567-e89b-12d3-a456-426614174999';
+    private const WINDOW_SECRET = 'hmacsecret';
+
+    /**
+     * Precomputed onpay_hmac_sha1 values for the fields from signedCallbackFields().
+     * HMAC-SHA1 of the lowercased, key-sorted query string of the onpay_ fields.
+     */
+    private const ACCEPT_HMAC_EMPTY_KEY = '771963915814458fcd0ec6dd63cbd5c7181e600e';
+    private const DECLINE_HMAC_EMPTY_KEY = '5f2ed6201f44ba90969f27c317b5f83c9906b825';
+    private const DECLINE_HMAC_WINDOW_SECRET = '58bc326bad11edefccbc6abf39270e894be6d681';
 
     /** @var CheckoutSessionDouble */
     private $session;
@@ -102,11 +114,79 @@ class ManageOnPayTest extends TestCase
         $this->assertFalse($result);
     }
 
-    private function newManageOnPay(Order $order): ManageOnPay
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function callbackFieldsProvider(): array
+    {
+        return [
+            'accept' => ['accept', self::ACCEPT_HMAC_EMPTY_KEY],
+            'decline' => ['decline', self::DECLINE_HMAC_EMPTY_KEY],
+        ];
+    }
+
+    #[DataProvider('callbackFieldsProvider')]
+    public function testCallbackSignedWithEmptyKeyIsRejectedWhenStoreIsNotConnected(string $type, string $hmac): void
+    {
+        $order = $this->newOrder($this->newPayment([], null), true);
+        $order->expects($this->never())->method('loadByIncrementId');
+        $order->expects($this->never())->method('save');
+
+        $this->orderManagement()->expects($this->never())->method('cancel');
+
+        $manageOnPay = $this->newManageOnPay($order, '');
+        $fields = self::signedCallbackFields($type, $hmac);
+
+        $result = 'accept' === $type
+            ? $manageOnPay->accept($fields)
+            : $manageOnPay->decline($fields, true);
+
+        $this->assertFalse($result);
+    }
+
+    public function testSignedDeclineCallbackCancelsOrderWhenStoreIsConnected(): void
+    {
+        $order = $this->newOrder($this->newPayment([], null), true);
+        $order->expects($this->once())->method('save');
+
+        $this->orderManagement()->expects($this->once())->method('cancel')->with(self::ORDER_ID);
+
+        $result = $this->newManageOnPay($order, self::WINDOW_SECRET)
+            ->decline(self::signedCallbackFields('decline', self::DECLINE_HMAC_WINDOW_SECRET), true);
+
+        $this->assertTrue($result);
+    }
+
+    /**
+     * Callback fields as OnPay sends them, with the given onpay_hmac_sha1.
+     */
+    private static function signedCallbackFields(string $type, string $hmac): array
+    {
+        $fields = [
+            'onpay_amount' => '100',
+            'onpay_currency' => '208',
+            'onpay_errorcode' => 'accept' === $type ? '0' : '1',
+            'onpay_reference' => self::INCREMENT_ID,
+        ];
+        if ('accept' === $type) {
+            $fields['onpay_uuid'] = self::INJECTED_UUID;
+        }
+        $fields['onpay_hmac_sha1'] = $hmac;
+
+        return $fields;
+    }
+
+    private function newManageOnPay(Order $order, string $windowSecret = self::WINDOW_SECRET): ManageOnPay
     {
         $manageOnPay = (new \ReflectionClass(ManageOnPay::class))->newInstanceWithoutConstructor();
 
+        $helper = $this->createStub(Config::class);
+        $helper->method('getGatewayId')->willReturn('1234567');
+        $helper->method('getWindowSecret')->willReturn($windowSecret);
+        $helper->method('hasWindowSecret')->willReturn('' !== $windowSecret);
+
         $properties = [
+            'helper' => $helper,
             'orderFactory' => new class ($order) {
                 private $order;
 
