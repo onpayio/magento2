@@ -218,6 +218,16 @@ class Config extends AbstractHelper
     }
 
     /**
+     * Whether a window secret is stored, i.e. the store is connected to OnPay.
+     *
+     * @return bool
+     */
+    public function hasWindowSecret()
+    {
+        return '' !== $this->getWindowSecret();
+    }
+
+    /**
      * Function setWindowSecret
      *
      * @param string $windowSecret

@@ -198,6 +198,11 @@ class RedirectUrl extends Template
      */
     protected function createPaymentWindow()
     {
+        if (!$this->helper->hasWindowSecret()) {
+            //Cannot redirect: Store is not connected to OnPay
+            return null;
+        }
+
         $orderId = $this->getOrderId();
         if (null === $orderId) {
             //Cannot redirect: Could not get Order ID

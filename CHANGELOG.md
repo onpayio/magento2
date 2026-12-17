@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show order confirmation when payment completes in a different browser
 - Upgraded to PHP SDK 2.0
 - Only cancel unpaid orders from the decline page, and store nothing from its request
+- Reject callbacks signed with an empty window secret
 
 ## [1.0.6] - 2026-08-04
 - Fix TypeError when throwing ValidatorException with string message
